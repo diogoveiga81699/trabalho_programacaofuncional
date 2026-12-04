@@ -1,29 +1,33 @@
-  module Model where
+module Model where
 
-type ID = Int
-type Preco = Double
-
--- Categorias de produtos disponíveis na loja
-data Categoria = Eletronica | Vestuario | Alimentacao | Casa
+-- Categorias possíveis dos produtos
+data Categoria
+  = Eletronica
+  | Vestuario
+  | Alimentacao
+  | Outro
   deriving (Show, Eq)
 
--- Entidade Produto (Record syntax)
+-- Estrutura principal de um produto em inventário
 data Produto = Produto
-  { prodId        :: ID
+  { prodId        :: Int
   , prodNome      :: String
   , prodCategoria :: Categoria
-  , prodPreco     :: Preco
+  , prodPreco     :: Double
   , prodStock     :: Int
   } deriving (Show, Eq)
 
--- Entidade Item de Venda
+-- Representação de um item numa venda
 data ItemVenda = ItemVenda
-  { itemProduto    :: Produto
+  { itemProdId     :: Int
   , itemQuantidade :: Int
   } deriving (Show, Eq)
 
--- Entidade Venda / Encomenda
+-- Representação de uma venda completa
 data Venda = Venda
-  { vendaId    :: ID
+  { vendaId    :: Int
   , vendaItens :: [ItemVenda]
-  } deriving (Show, Eq)   
+  } deriving (Show, Eq)
+
+-- Sinónimo de tipo para tornar as assinaturas mais legíveis
+type Inventario = [Produto]

@@ -1,50 +1,84 @@
 module Domain where
 
+import Data.List (find, sortOn)
 import Model
 
---------------------------------------------------------------------------------
--- 1. Pesquisa e Filtros (Recursão e Pattern Matching)
---------------------------------------------------------------------------------
+-- ==========================================
+-- 1. PESQUISA SEGURA (Maybe + HOF)
+-- ==========================================
 
--- Pesquisa recursiva de um produto pelo seu ID
-procurarPorId :: ID -> [Produto] -> Maybe Produto
-procurarPorId _ [] = Nothing
-procurarPorId targetId (p:ps)
-  | prodId p == targetId = Just p
-  | otherwise            = procurarPorId targetId ps
+-- Procura um produto pelo ID utilizando a função de ordem superior 'find'
+procurarPorId :: Int -> Inventario -> Maybe Produto
+procurarPorId pid = find (\p -> prodId p == pid)
 
--- Filtragem recursiva de produtos por categoria
-filtrarPorCategoria :: Categoria -> [Produto] -> [Produto]
-filtrarPorCategoria _ [] = []
-filtrarPorCategoria cat (p:ps)
-  | prodCategoria p == cat = p : filtrarPorCategoria cat ps
-  | otherwise              = filtrarPorCategoria cat ps
+-- ==========================================
+-- 2. FILTRAGEM E COMPOSIÇÃO (.)
+-- ==========================================
 
--- Listar produtos sem stock (stock == 0)
-produtosEsgotados :: [Produto] -> [Produto]
-produtosEsgotados [] = []
-produtosEsgotados (p:ps)
-  | prodStock p == 0 = p : produtosEsgotados ps
-  | otherwise        = produtosEsgotados ps
+-- Filtra os produtos pertencentes a uma determinada categoria
+filtrarPorCategoria :: Categoria -> Inventario -> Inventario
+filtrarPorCategoria cat = filter ((== cat) . prodCategoria)
 
---------------------------------------------------------------------------------
--- 2. Cálculos sobre o Inventário
---------------------------------------------------------------------------------
+-- Devolve todos os produtos com stock igual a zero
+produtosEsgotados :: Inventario -> Inventario
+produtosEsgotados = filter ((== 0) . prodStock)
 
--- Calcular o valor total em dinheiro do inventário (Preco * Stock)
-valorTotalInventario :: [Produto] -> Preco
-valorTotalInventario [] = 0.0
-valorTotalInventario (p:ps) = 
-  (prodPreco p * fromIntegral (prodStock p)) + valorTotalInventario ps
+-- Pipeline com composição: filtra por categoria e extrai apenas os nomes
+nomesPorCategoria :: Categoria -> Inventario -> [String]
+nomesPorCategoria cat = map prodNome . filtrarPorCategoria cat
 
---------------------------------------------------------------------------------
--- 3. Dados de Teste para Demonstrar na Aula (Fase 1)
---------------------------------------------------------------------------------
+-- ==========================================
+-- 3. FOLDS E TRANSFORMAÇÕES COM MAP
+-- ==========================================
 
-produtosExemplo :: [Produto]
-produtosExemplo = 
-  [ Produto 1 "Teclado Mecanico" Eletronica 59.90 15
-  , Produto 2 "Rato Sem Fios" Eletronica 25.00 0
-  , Produto 3 "T-Shirt Algodao" Vestuario 12.50 30
-  , Produto 4 "Cafe Em Grao" Alimentacao 8.99 50
-  ]
+-- Calcula o valor financeiro total do inventário usando foldr
+valorTotalInventario :: Inventario -> Double
+valorTotalInventario = foldr (\p acc -> prodPreco p * fromIntegral (prodStock p) + acc) 0.0
+
+-- Calcula o número total de unidades físicas em armazém
+totalUnidadesStock :: Inventario -> Int
+totalUnidadesStock = foldr (\p acc -> prodStock p + acc) 0
+
+-- Aplica um desconto percentual apenas aos produtos de uma categoria específica
+aplicarDescontoCategoria :: Categoria -> Double -> Inventario -> Inventario
+aplicarDescontoCategoria cat percentagem = map aplicar
+  where
+    fator = 1.0 - (percentagem / 100.0)
+    aplicar p
+      | prodCategoria p == cat = p { prodPreco = prodPreco p * fator }
+      | otherwise              = p
+
+-- ==========================================
+-- 4. TRATAMENTO DE ERROS EXPLÍCITO (Either)
+-- ==========================================
+
+-- Valida a quantidade, verifica se o produto existe e atualiza o stock
+registarSaidaStock :: Int -> Int -> Inventario -> Either String Inventario
+registarSaidaStock pid qtd inv
+  | qtd <= 0  = Left "Erro: A quantidade a vender deve ser maior que zero."
+  | otherwise = case procurarPorId pid inv of
+      Nothing -> Left ("Erro: Produto com ID " ++ show pid ++ " nao encontrado.")
+      Just p
+        | prodStock p < qtd -> Left ("Erro: Stock insuficiente para '" ++ prodNome p ++ "' (disponivel: " ++ show (prodStock p) ++ ").")
+        | otherwise         -> Right (map atualizar inv)
+  where
+    atualizar prod
+      | prodId prod == pid = prod { prodStock = prodStock prod - qtd }
+      | otherwise          = prod
+
+-- Processa uma venda completa com múltiplos itens
+-- Se um item falhar, toda a venda é cancelada e devolve o erro correspondente
+processarVenda :: Venda -> Inventario -> Either String Inventario
+processarVenda (Venda _ []) inv = Right inv
+processarVenda (Venda vid (item:resto)) inv =
+  case registarSaidaStock (itemProdId item) (itemQuantidade item) inv of
+    Left erro      -> Left erro
+    Right invAtual -> processarVenda (Venda vid resto) invAtual
+
+-- ==========================================
+-- 5. ESTATÍSTICAS E RANKINGS (Composição)
+-- ==========================================
+
+-- Devolve os N produtos mais caros do inventário
+topProdutosMaisCaros :: Int -> Inventario -> Inventario
+topProdutosMaisCaros n = take n . reverse . sortOn prodPreco
