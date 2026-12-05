@@ -55,9 +55,6 @@ testeInventarioVazio = valorTotalInventario []
 
 -- Procurar produto num inventário vazio (deve devolver Nothing)
 testeProcuraVazia :: Maybe Produto
-<<<<<<< HEAD
-testeProcuraVazia = procurarPorId 1 []
-=======
 testeProcuraVazia = procurarPorId 1 []
 
 -- ==========================================
