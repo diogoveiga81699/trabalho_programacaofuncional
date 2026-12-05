@@ -55,4 +55,20 @@ testeInventarioVazio = valorTotalInventario []
 
 -- Procurar produto num inventário vazio (deve devolver Nothing)
 testeProcuraVazia :: Maybe Produto
+<<<<<<< HEAD
 testeProcuraVazia = procurarPorId 1 []
+=======
+testeProcuraVazia = procurarPorId 1 []
+
+-- ==========================================
+-- TESTES ADICIONAIS (Stock e Agregações)
+-- ==========================================
+
+testeProdutosEsgotados :: Inventario
+testeProdutosEsgotados = produtosEsgotados inventarioTeste
+
+testeTotalUnidades :: Int
+testeTotalUnidades = totalUnidadesStock inventarioTeste
+
+testeNomesEletronica :: [String]
+testeNomesEletronica = nomesPorCategoria Eletronica inventarioTeste
